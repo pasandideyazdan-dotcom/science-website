@@ -463,6 +463,186 @@ nav {
         font-size: 12px;
     }
 }
+/* ===== FUTURISTIC SCIENCE DESIGN ===== */
+
+:root {
+    --bg: #03101f;
+    --panel: rgba(9,  thirty, 52, .78);
+    --panel2: #0b2940;
+    --text: #effaff;
+    --muted: #a4bdcf;
+    --accent: #35e6ff;
+    --accent2: #00bfae;
+    --border: rgba(53, 230, 255, .22);
+}
+
+body {
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(0, 160, 220, .16), transparent 45%),
+        radial-gradient(circle at 5% 45%, rgba(0, 210, 255, .10), transparent 30%),
+        #03101f;
+}
+
+nav {
+    background: rgba(3, 13, 27, .82);
+    border-bottom: 1px solid rgba(53, 230, 255, .25);
+    backdrop-filter: blur(20px);
+}
+
+.logo {
+    color: #55edff;
+    text-shadow: 0 0 18px rgba(53, 230, 255, .5);
+}
+
+.nav-links a {
+    transition: .25s ease;
+}
+
+.nav-links a:hover {
+    color: #55edff;
+    text-shadow: 0 0 12px #35e6ff;
+}
+
+.hero {
+    padding: 105px 0 85px;
+}
+
+.eyebrow {
+    display: inline-block;
+    padding: 7px 20px;
+    border: 1px solid rgba(53, 230, 255, .5);
+    border-radius: 30px;
+    background: rgba(0, 190, 230, .08);
+    box-shadow: 0 0 20px rgba(53, 230, 255, .12);
+}
+
+.hero h1 {
+    text-shadow: 0 0 30px rgba(53, 230, 255, .12);
+}
+
+.hero h1 span {
+    color: #35e6ff;
+    text-shadow: 0 0 20px rgba(53, 230, 255, .45);
+}
+
+.button {
+    border-radius: 30px;
+    background: linear-gradient(120deg, #35e6ff, #00bfae);
+    box-shadow: 0 0 22px rgba(53, 230, 255, .3);
+    transition: .3s ease;
+}
+
+.button:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0 32px rgba(53, 230, 255, .55);
+}
+
+.category {
+    position: relative;
+    overflow: hidden;
+    background: rgba(10, 35, 57, .72);
+    border: 1px solid rgba(53, 230, 255, .25);
+    border-radius: 20px;
+    backdrop-filter: blur(12px);
+    transition: .3s ease;
+    text-align: center;
+}
+
+.category:hover {
+    transform: translateY(-7px);
+    border-color: #35e6ff;
+    box-shadow: 0 0 25px rgba(53, 230, 255, .2);
+    background: rgba(12, 53, 78, .85);
+}
+
+.category-icon {
+    display: block;
+    font-size: 38px;
+    margin-bottom: 10px;
+    filter: drop-shadow(0 0 10px rgba(53, 230, 255, .55));
+}
+
+.category strong {
+    color: #eafaff;
+}
+
+.article-card,
+.article-content,
+.founder,
+.form-box {
+    background: rgba(8, 29, 49, .82);
+    border: 1px solid rgba(53, 230, 255, .22);
+    border-radius: 20px;
+    backdrop-filter: blur(12px);
+}
+
+.article-card {
+    transition: .3s ease;
+}
+
+.article-card:hover {
+    transform: translateY(-6px);
+    border-color: #35e6ff;
+    box-shadow: 0 8px 30px rgba(0, 190, 255, .15);
+}
+
+.section-title {
+    color: #eafaff;
+}
+
+.section-title::after {
+    content: "";
+    display: block;
+    width: 75px;
+    height: 3px;
+    margin-top: 10px;
+    border-radius: 5px;
+    background: #35e6ff;
+    box-shadow: 0 0 12px #35e6ff;
+}
+
+.founder {
+    box-shadow: 0 0 35px rgba(0, 190, 255, .08);
+}
+
+footer {
+    border-top: 1px solid rgba(53, 230, 255, .25);
+    background: rgba(3, 13, 27, .55);
+}
+
+input, textarea, select {
+    background: rgba(3, 17, 32, .9);
+    border-color: rgba(53, 230, 255, .2);
+}
+
+input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: #35e6ff;
+    box-shadow: 0 0 12px rgba(53, 230, 255, .15);
+}
+
+#neuron-bg {
+    opacity: .85;
+}
+
+@media(max-width:650px) {
+    .hero {
+        padding: 65px 0;
+    }
+
+    .category {
+        padding: 17px;
+    }
+
+    .category-icon {
+        font-size: 30px;
+    }
+
+    .nav-inner {
+        flex-wrap: wrap;
+        padding: 12px 0;
+    }
+}
 """
 
 
