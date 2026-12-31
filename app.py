@@ -467,7 +467,7 @@ nav {
 
 :root {
     --bg: #03101f;
-    --panel: rgba(9,  thirty, 52, .78);
+    --panel: rgba(9, 30, 52, .78);
     --panel2: #0b2940;
     --text: #effaff;
     --muted: #a4bdcf;
@@ -643,6 +643,29 @@ input:focus, textarea:focus, select:focus {
         padding: 12px 0;
     }
 }
+
+.bio-visual {
+    width: 100%;
+    margin: 40px auto;
+    display: flex;
+    justify-content: center;
+}
+
+.dna-3d-container {
+    width: 100%;
+    max-width: 850px;
+    height: 450px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    background: radial-gradient(circle, #102d46, #06111f);
+}
+
+#dna-3d {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
 """
 
 
@@ -658,15 +681,17 @@ def page(content, title="دنیای علم"):
     </head>
     <body>
       <canvas id="neuron-bg"></canvas>
-        <nav>
-           <div class="nav-links">
-    <a href="{{ url_for('home') }}">خانه</a>
-    <a href="{{ url_for('home') }}#articles">مقالات</a>
-    <a href="{{ url_for('home') }}#about">درباره ما</a>
-    <a href="{{ url_for('admin') }}">🔐 ورود مدیر</a>
-</div>
-            </div>
-        </nav>
+       <nav>
+    <div class="container nav-inner">
+        <a class="logo" href="{{ url_for('home') }}">دنیای علم</a>
+        <div class="nav-links">
+            <a href="{{ url_for('home') }}">خانه</a>
+            <a href="{{ url_for('home') }}#articles">مقالات</a>
+            <a href="{{ url_for('home') }}#about">درباره ما</a>
+            <a href="{{ url_for('admin') }}">🔐 ورود مدیر</a>
+        </div>
+    </div>
+</nav>
        <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
         {{ content|safe }}
         <footer>
@@ -954,7 +979,6 @@ def home():
 
 
 # ---------------- ARTICLE PAGE ----------------
-@app.route("/category/<path:category>")
 
 @app.route("/category/<path:category>")
 def category_page(category):
@@ -976,7 +1000,117 @@ def category_page(category):
         conn.close()
 
     article_cards = ""
+    dna_script = """
+    <script>
+    (function () {
+        const canvas = document.getElementById("dna-3d");
+        if (!canvas || !window.THREE) return;
 
+        const scene = new THREE.Scene();
+
+        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+        camera.position.z = 9;
+
+        const renderer = new THREE.WebGLRenderer({
+            canvas: canvas,
+            alpha: true,
+            antialias: true
+        });
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const group = new THREE.Group();
+        scene.add(group);
+
+        const materialA = new THREE.MeshStandardMaterial({
+            color: 0x35e6ff,
+            metalness: 0.45,
+            roughness: 0.25
+        });
+
+        const materialB = new THREE.MeshStandardMaterial({
+            color: 0x00bfae,
+            metalness: 0.45,
+            roughness: 0.25
+        });
+
+        const rungMaterial = new THREE.MeshStandardMaterial({
+            color: 0xd8faff,
+            metalness: 0.3,
+            roughness: 0.4
+        });
+
+        const sphereGeometry = new THREE.SphereGeometry(0.11, 16, 16);
+        const rungGeometry = new THREE.CylinderGeometry(0.025, 0.025, 1, 8);
+
+        const count = 36;
+        const height = 6;
+        const radius = 1.25;
+
+        for (let i = 0; i < count; i++) {
+            const t = i / count * Math.PI * 5;
+            const y = (i / count - 0.5) * height;
+
+            const x1 = Math.cos(t) * radius;
+            const z1 = Math.sin(t) * radius;
+
+            const x2 = Math.cos(t + Math.PI) * radius;
+            const z2 = Math.sin(t + Math.PI) * radius;
+
+            const beadA = new THREE.Mesh(sphereGeometry, materialA);
+            beadA.position.set(x1, y, z1);
+            group.add(beadA);
+
+            const beadB = new THREE.Mesh(sphereGeometry, materialB);
+            beadB.position.set(x2, y, z2);
+            group.add(beadB);
+
+            const start = new THREE.Vector3(x1, y, z1);
+            const end = new THREE.Vector3(x2, y, z2);
+            const direction = new THREE.Vector3().subVectors(end, start);
+
+            const rung = new THREE.Mesh(rungGeometry, rungMaterial);
+            rung.position.copy(start).add(end).multiplyScalar(0.5);
+            rung.scale.y = direction.length();
+            rung.quaternion.setFromUnitVectors(
+                new THREE.Vector3(0, 1, 0),
+                direction.normalize()
+            );
+
+            group.add(rung);
+        }
+
+        scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+
+        const light = new THREE.PointLight(0x35e6ff, 3);
+        light.position.set(4, 5, 6);
+        scene.add(light);
+
+        function resize() {
+            const width = canvas.clientWidth || 600;
+            const height = canvas.clientHeight || 400;
+
+            renderer.setSize(width, height, false);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+        }
+
+        window.addEventListener("resize", resize);
+        resize();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            group.rotation.y += 0.008;
+            group.rotation.x = Math.sin(Date.now() * 0.0004) * 0.12;
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    })();
+    </script>
+    """  
     for article in articles:
         article_cards += f"""
         <a class="article-card" href="{url_for('article', article_id=article['id'])}">
@@ -987,629 +1121,130 @@ def category_page(category):
         </a>
         """
 
-    if not articles:
-        article_cards = """
+       if not articles:
+           article_cards = """
         <div class="bio-empty">
             <span>🧬</span>
             <h3>هنوز مقاله‌ای منتشر نشده است</h3>
             <p>به‌زودی پژوهش‌ها و مطالب تازه‌ای در این بخش قرار می‌گیرند.</p>
         </div>
         """
-    dna_script = """
-<script>
-(function () {
-    const canvas = document.getElementById("dna-3d");
-    if (!canvas || !window.THREE) return;
 
-    const scene = new THREE.Scene();
+    content = f"""
+    <main class="container section">
+        <a href="{url_for('home')}" class="back-link">← بازگشت به خانه</a>
 
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.z = 9;
+        <div class="hero">
+            <h1>{selected['icon']} {selected['name']}</h1>
+            <p>{selected['description']}</p>
+        </div>
+        {'''
+        <section class="bio-visual">
+            <div class="dna-3d-container">
+                <canvas id="dna-3d"></canvas>
+            </div>
+        </section>
+        ''' if selected["name"] == "زیست‌شناسی" else ""}
+        <h2>مقالات {selected['name']}</h2>
 
-    const renderer = new THREE.WebGLRenderer({
-        canvas: canvas,
-        alpha: true,
-        antialias: true
-    });
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-    const group = new THREE.Group();
-    scene.add(group);
-
-    const material1 = new THREE.MeshStandardMaterial({
-        color: 0x20d6c2,
-        emissive: 0x087f83
-    });
-
-    const material2 = new THREE.MeshStandardMaterial({
-        color: 0x9b6cff,
-        emissive: 0x432080
-    });
-
-    const rungMaterial = new THREE.MeshStandardMaterial({
-        color: 0x9be7ff,
-        emissive: 0x145577
-    });
-
-    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
-
-    const points1 = [];
-    const points2 = [];
-
-    for (let i = 0; i <= 100; i++) {
-        const t = i / 100;
-        const angle = t * Math.PI * 6;
-        const y = (t - 0.5) * 7;
-
-        const a = new THREE.Vector3(
-            Math.cos(angle) * 1.2, y, Math.sin(angle) * 1.2
-        );
-
-        const b = new THREE.Vector3(
-            -Math.cos(angle) * 1.2, y, -Math.sin(angle) * 1.2
-        );
-
-        points1.push(a);
-        points2.push(b);
-
-        if (i % 5 === 0) {
-            const rung = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.025, 0.025, 1, 8),
-                rungMaterial
-            );
-
-            rung.position.copy(a).add(b).multiplyScalar(0.5);
-            rung.scale.y = a.distanceTo(b);
-            rung.quaternion.setFromUnitVectors(
-                new THREE.Vector3(0, 1, 0),
-                b.clone().sub(a).normalize()
-            );
-
-            group.add(rung);
-        }
-    }
-
-    function addStrand(points, material) {
-        const curve = new THREE.CatmullRomCurve3(points);
-        const geometry = new THREE.TubeGeometry(curve, 300, 0.04, 8, false);
-        group.add(new THREE.Mesh(geometry, material));
-    }
-
-    addStrand(points1, material1);
-    addStrand(points2, material2);
-
-    let dragging = false;
-    let previousX = 0;
-    let previousY = 0;
-
-    canvas.addEventListener("pointerdown", function (event) {
-        dragging = true;
-        previousX = event.clientX;
-        previousY = event.clientY;
-        canvas.setPointerCapture(event.pointerId);
-    });
-
-    canvas.addEventListener("pointermove", function (event) {
-        if (!dragging) return;
-
-        group.rotation.y += (event.clientX - previousX) * 0.01;
-        group.rotation.x += (event.clientY - previousY) * 0.01;
-
-        previousX = event.clientX;
-        previousY = event.clientY;
-    });
-
-    canvas.addEventListener("pointerup", function () {
-        dragging = false;
-    });
-
-    canvas.addEventListener("pointercancel", function () {
-        dragging = false;
-    });
-
-    function resize() {
-        const width = canvas.clientWidth;
-        const height = canvas.clientHeight;
-
-        if (!width || !height) return;
-
-        camera.aspect = width / height;
-        camera.updateProjectionMatrix();
-        renderer.setSize(width, height, false);
-    }
-
-    window.addEventListener("resize", resize);
-    resize();
-
-    function animate() {
-        requestAnimationFrame(animate);
-
-        if (!dragging) group.rotation.y += 0.004;
-
-        renderer.render(scene, camera);
-    }
-
-    animate();
-})();
-</script>
+        <div class="articles">
+            {article_cards}
+        </div>
+    </main>
+    {dna_script}
     """
-    if category == "زیست‌شناسی":
-
-        content = f"""
-        <style>
-        .bio-page {{
-            padding-top: 25px;
-        }}
-
-        .bio-hero {{
-            position: relative;
-            overflow: hidden;
-            padding: 45px 25px;
-            border: 1px solid rgba(32,214,194,.25);
-            border-radius: 24px;
-            background: linear-gradient(120deg, #102b40, #071827);
-            text-align: center;
-        }}
-
-        .bio-hero h1 {{
-            font-size: clamp(30px, 5vw, 48px);
-            color: #35e5d0;
-            margin-bottom: 12px;
-        }}
-
-        .bio-hero p {{
-            color: #b7cad8;
-            line-height: 2;
-        }}
-
-        .bio-visual {{
-            height: 230px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 55px;
-            margin: 25px auto;
-        }}
-
-        .bio-cell {{
-            width: 145px;
-            height: 145px;
-            border-radius: 50%;
-            position: relative;
-            background: radial-gradient(circle, #1c7280 0%, #125064 55%, #0b293c 75%);
-            border: 3px solid #36d9d0;
-            box-shadow: 0 0 30px rgba(32,214,194,.35);
-            animation: cell-float 4s ease-in-out infinite;
-        }}
-
-        .bio-nucleus {{
-            position: absolute;
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            background: #b46aff;
-            top: 45px;
-            left: 45px;
-            box-shadow: 0 0 20px #b46aff;
-            animation: nucleus-pulse 2s infinite alternate;
-        }}
-
-        .bio-organelle {{
-            position: absolute;
-            width: 18px;
-            height: 9px;
-            border-radius: 50%;
-            background: #f5c66a;
-        }}
-
-        .bio-organelle.one {{ top: 25px; left: 28px; }}
-        .bio-organelle.two {{ bottom: 30px; right: 20px; }}
-        .bio-organelle.three {{ top: 65px; right: 12px; }}
-        .dna-3d-container {{
-            width: 100%;
-            max-width: 420px;
-            height: 280px;
-            position: relative;
-            margin: auto;
-            border-radius: 20px;
-            overflow: hidden;
-            background: radial-gradient(
-                circle,
-                rgba(32,214,194,.12),
-                transparent 70%
-            );
-        }}
-
-        #dna-3d {{
-            width: 100%;
-            height: 100%;
-            display: block;
-            cursor: grab;
-            touch-action: pan-y;
-        }}
-
-        #dna-3d:active {{
-            cursor: grabbing;
-        }}
-
-        .dna-3d-label {{
-            position: absolute;
-            bottom: 10px;
-            width: 100%;
-            text-align: center;
-            color: #35e5d0;
-            font-size: 11px;
-            letter-spacing: 3px;
-            pointer-events: none;
-        }}
-        
-
-        .bio-section-title {{
-            margin: 45px 0 20px;
-            color: #35e5d0;
-            font-size: 25px;
-        }}
-
-        .bio-facts {{
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-        }}
-
-        .bio-fact, .bio-topic {{
-            background: rgba(16,35,53,.85);
-            border: 1px solid rgba(32,214,194,.17);
-            border-radius: 17px;
-            padding: 22px;
-            transition: .3s;
-        }}
-
-        .bio-fact:hover, .bio-topic:hover {{
-            transform: translateY(-5px);
-            border-color: #20d6c2;
-            box-shadow: 0 8px 25px rgba(32,214,194,.12);
-        }}
-
-        .bio-fact span, .bio-topic span {{
-            font-size: 30px;
-        }}
-
-        .bio-fact h3, .bio-topic h3 {{
-            color: #e7f7ff;
-            margin: 12px 0;
-        }}
-
-        .bio-fact p, .bio-topic p {{
-            color: #a9bdce;
-            line-height: 1.9;
-            font-size: 14px;
-        }}
-
-        .bio-topics {{
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-            gap: 16px;
-        }}
-
-        .bio-empty {{
-            text-align: center;
-            padding: 35px 15px;
-            background: rgba(16,35,53,.7);
-            border-radius: 17px;
-            color: #b7cad8;
-        }}
-
-        .bio-empty span {{
-            font-size: 35px;
-        }}
-
-        .bio-empty h3 {{
-            color: #35e5d0;
-        }}
-
-        @keyframes cell-float {{
-            0%, 100% {{ transform: translateY(0) rotate(0); }}
-            50% {{ transform: translateY(-12px) rotate(5deg); }}
-        }}
-
-        @keyframes nucleus-pulse {{
-            from {{ transform: scale(.9); }}
-            to {{ transform: scale(1.12); }}
-        }}
-
-        @keyframes dna-float {{
-            0%, 100% {{ transform: translateY(0); }}
-            50% {{ transform: translateY(-10px); }}
-        }}
-
-        @media(max-width: 600px) {{
-            .bio-visual {{ gap: 25px; transform: scale(.85); }}
-            .bio-hero {{ padding: 30px 15px; }}
-        }}
-                .bio-visual {{
-            flex-wrap: wrap;
-        }}
-
-        .dna-3d-container {{
-            flex: 0 1 420px;
-        }}
-        </style>
-
-        <main class="container section bio-page">
-
-            <a href="{url_for('home')}" class="back-link">
-                ← بازگشت به خانه
-            </a>
-
-            <section class="bio-hero">
-                <h1>🧬 آزمایشگاه زیست‌شناسی</h1>
-                <p>
-                    سفری به دنیای حیات؛ از کوچک‌ترین مولکول‌ها
-                    تا پیچیده‌ترین موجودات زنده.
-                </p>
-
-                <div class="bio-visual">
-                    <div class="bio-cell">
-                        <div class="bio-nucleus"></div>
-                        <div class="bio-organelle one"></div>
-                        <div class="bio-organelle two"></div>
-                        <div class="bio-organelle three"></div>
-                    </div>
-
-                    <div class="dna-3d-container">
-    <canvas id="dna-3d"></canvas>
-    <div class="dna-3d-label">DNA · DOUBLE HELIX</div>
-</div>
-
-                <p>درون سلول، جایی که زندگی شکل می‌گیرد.</p>
-            </section>
-
-            <h2 class="bio-section-title">💡 آیا می‌دانستی؟</h2>
-
-            <section class="bio-facts">
-                <div class="bio-fact">
-                    <span>🧬</span>
-                    <h3>DNA</h3>
-                    <p>
-                        اگر DNA موجود در یک سلول انسانی باز شود،
-                        طول آن تقریباً به دو متر می‌رسد.
-                    </p>
-                </div>
-
-                <div class="bio-fact">
-                    <span>⚡</span>
-                    <h3>میتوکندری</h3>
-                    <p>
-                        میتوکندری با انجام فرایند تنفس سلولی،
-                        بخش بزرگی از ATP موردنیاز سلول را تولید می‌کند.
-                    </p>
-                </div>
-
-                <div class="bio-fact">
-                    <span>🔬</span>
-                    <h3>سلول‌ها</h3>
-                    <p>
-                        بدن انسان از تریلیون‌ها سلول تشکیل شده
-                        که هرکدام وظایف تخصصی خود را دارند.
-                    </p>
-                </div>
-            </section>
-
-            <h2 class="bio-section-title">🔍 در این آزمایشگاه چه می‌گذرد؟</h2>
-
-            <section class="bio-topics">
-                <div class="bio-topic">
-                    <span>🧫</span>
-                    <h3>زیست‌شناسی سلولی</h3>
-                    <p>ساختار سلول، اندامک‌ها و فرایندهای حیاتی.</p>
-                </div>
-
-                <div class="bio-topic">
-                    <span>🧬</span>
-                    <h3>ژنتیک و وراثت</h3>
-                    <p>DNA، ژن‌ها، جهش‌ها و انتقال صفات.</p>
-                </div>
-
-                <div class="bio-topic">
-                    <span>🌱</span>
-                    <h3>تکامل</h3>
-                    <p>تنوع زیستی و تغییر جمعیت‌ها در طول نسل‌ها.</p>
-                </div>
-
-                <div class="bio-topic">
-                    <span>🧪</span>
-                    <h3>زیست‌شیمی</h3>
-                    <p>مولکول‌ها و واکنش‌های شیمیایی در موجودات زنده.</p>
-                </div>
-            </section>
-
-            <h2 class="bio-section-title">📚 مقالات زیست‌شناسی</h2>
-
-            <section class="articles">
-                {article_cards}
-            </section>
-        <script>
-        (function () {
-            const canvas = document.getElementById("dna-3d");
-            if (!canvas || !window.THREE) return;
-
-            const scene = new THREE.Scene();
-
-            const camera = new THREE.PerspectiveCamera(
-                45,
-                canvas.clientWidth / canvas.clientHeight,
-                0.1,
-                100
-            );
-            camera.position.z = 9;
-
-            const renderer = new THREE.WebGLRenderer({
-                canvas: canvas,
-                alpha: true,
-                antialias: true
-            });
-
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-            scene.add(new THREE.AmbientLight(0xffffff, 1.5));
-
-            const group = new THREE.Group();
-            scene.add(group);
-
-            const material1 = new THREE.MeshStandardMaterial({
-                color: 0x20d6c2,
-                emissive: 0x087f83,
-                metalness: 0.5,
-                roughness: 0.25
-            });
-
-            const material2 = new THREE.MeshStandardMaterial({
-                color: 0x8b5cf6,
-                emissive: 0x432080,
-                metalness: 0.5,
-                roughness: 0.25
-            });
-
-            const rungMaterial = new THREE.MeshStandardMaterial({
-                color: 0x9be7ff,
-                emissive: 0x145577
-            });
-
-            const sphereGeometry = new THREE.SphereGeometry(0.09, 16, 16);
-            const rungGeometry = new THREE.CylinderGeometry(0.025, 0.025, 1, 8);
-
-            const points = [];
-
-            for (let i = 0; i <= 100; i++) {
-                const t = i / 100;
-                const angle = t * Math.PI * 6;
-                const y = (t - 0.5) * 7;
-                const x1 = Math.cos(angle) * 1.2;
-                const z1 = Math.sin(angle) * 1.2;
-                const x2 = -x1;
-                const z2 = -z1;
-
-                points.push(
-                    new THREE.Vector3(x1, y, z1),
-                    new THREE.Vector3(x2, y, z2)
-                );
-
-                if (i % 5 === 0) {
-                    const a = new THREE.Vector3(x1, y, z1);
-                    const b = new THREE.Vector3(x2, y, z2);
-                    const rung = new THREE.Mesh(rungGeometry, rungMaterial);
-                    rung.position.copy(a).add(b).multiplyScalar(0.5);
-                    rung.scale.y = a.distanceTo(b);
-                    rung.quaternion.setFromUnitVectors(
-                        new THREE.Vector3(0, 1, 0),
-                        b.clone().sub(a).normalize()
-                    );
-                    group.add(rung);
-                }
-            }
-
-            function makeStrand(points, material) {
-                const curve = new THREE.CatmullRomCurve3(points);
-                const geometry = new THREE.TubeGeometry(curve, 300, 0.035, 8, false);
-                group.add(new THREE.Mesh(geometry, material));
-            }
-
-            const strand1 = [];
-            const strand2 = [];
-
-            for (let i = 0; i < points.length; i += 2) {
-                strand1.push(points[i]);
-                strand2.push(points[i + 1]);
-            }
-
-            makeStrand(strand1, material1);
-            makeStrand(strand2, material2);
-
-            let dragging = false;
-            let previousX = 0;
-            let previousY = 0;
-
-            canvas.addEventListener("pointerdown", function (event) {
-                dragging = true;
-                previousX = event.clientX;
-                previousY = event.clientY;
-                canvas.setPointerCapture(event.pointerId);
-            });
-
-            canvas.addEventListener("pointermove", function (event) {
-                if (!dragging) return;
-
-                group.rotation.y += (event.clientX - previousX) * 0.01;
-                group.rotation.x += (event.clientY - previousY) * 0.01;
-
-                previousX = event.clientX;
-                previousY = event.clientY;
-            });
-
-            canvas.addEventListener("pointerup", function () {
-                dragging = false;
-            });
-
-            canvas.addEventListener("pointercancel", function () {
-                dragging = false;
-            });
-
-            function resize() {
-                const width = canvas.clientWidth;
-                const height = canvas.clientHeight;
-
-                if (!width || !height) return;
-
-                camera.aspect = width / height;
-                camera.updateProjectionMatrix();
-                renderer.setSize(width, height, false);
-            }
-
-            window.addEventListener("resize", resize);
-            resize();
-
-            function animate() {
-                requestAnimationFrame(animate);
-
-                if (!dragging) {
-                    group.rotation.y += 0.004;
-                }
-
-                renderer.render(scene, camera);
-            }
-
-            animate();
-        })();
-        </script>
-        </main>
-        {dna_script}
-        """
-        
-    else:
-        content = f"""
-        <main class="container section">
-            <a href="{url_for('home')}" class="back-link">← بازگشت به خانه</a>
-
-            <div class="hero">
-                <h1>{selected['icon']} {selected['name']}</h1>
-                <p>{selected['description']}</p>
-            </div>
-
-            <h2>مقالات {selected['name']}</h2>
-
-            <div class="articles">
-                {article_cards}
-            </div>
-        </main>
-        """
 
     return page(content, selected["name"] + " | دنیای علم")
 
+# ---------------- ARTICLE DETAIL ----------------
 
+@app.route("/article/<int:article_id>")
+def article(article_id):
+    conn = get_db()
+    try:
+        item = conn.execute(
+            "SELECT * FROM articles WHERE id = %s",
+            (article_id,)
+        ).fetchone()
+    finally:
+        conn.close()
 
-# ---------------- ADMIN DASHBOARD ----------------
+    if not item:
+        abort(404)
 
+    from markupsafe import escape
+
+    image_html = ""
+    if item["image_url"]:
+        image_html = f"""
+        <img class="article-image"
+             src="{escape(item['image_url'])}"
+             alt="تصویر مقاله">
+        """
+
+    content = f"""
+    <main class="container section">
+        <a class="back-link" href="{url_for('home')}">
+            ← بازگشت به خانه
+        </a>
+
+        <h1>{escape(item['title'])}</h1>
+
+        <p class="section-subtitle">
+            {escape(item['category'])}
+            |
+            {escape(item['created_at'])}
+        </p>
+
+        {image_html}
+
+        <div class="article-content">
+            {escape(item['content'])}
+        </div>
+    </main>
+    """
+
+    return page(content, str(item["title"]) + " | دنیای علم")
+
+# ---------------- ADMIN LOGIN ----------------
+
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    if session.get("admin_logged_in"):
+        return redirect(url_for("dashboard"))
+
+    error = ""
+
+    if request.method == "POST":
+        check_csrf()
+        password = request.form.get("password", "")
+
+        if hmac.compare_digest(password, ADMIN_PASSWORD):
+            session.clear()
+            session["admin_logged_in"] = True
+            return redirect(url_for("dashboard"))
+
+        error = "<p class='danger'>رمز عبور اشتباه است.</p>"
+
+    token = get_csrf_token()
+
+    content = f"""
+    <main class="container">
+        <div class="form-box">
+            <h2>ورود مدیر دنیای علم</h2>
+            {error}
+
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{token}">
+                <label>رمز عبور مدیر</label>
+                <input type="password" name="password" required>
+                <button class="button" type="submit">ورود</button>
+            </form>
+        </div>
+    </main>
+    """
+
+    return page(content, "ورود مدیر | دنیای علم")
 @app.route("/admin/dashboard")
 @login_required
 def dashboard():
