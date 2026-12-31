@@ -2,6 +2,9 @@
 import os
 import hmac
 import secrets
+import json
+import urllib.request
+import urllib.error
 from datetime import datetime
 from functools import wraps
 
@@ -757,6 +760,96 @@ input:focus, textarea:focus, select:focus {
     cursor: pointer;
     font-size: 20px;
 }
+/* AI ASSISTANT DESIGN */
+
+.ai-assistant-section {
+    padding: 45px 0;
+}
+
+.ai-assistant-box {
+    max-width: 850px;
+    margin: auto;
+    padding: 35px;
+    border-radius: 24px;
+    background: rgba(8, 29, 49, .9);
+    border: 1px solid rgba(53, 230, 255, .3);
+    box-shadow: 0 0 35px rgba(53, 230, 255, .08);
+}
+
+.ai-assistant-heading {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.ai-assistant-heading span {
+    color: #35e6ff;
+    font-weight: 800;
+    font-size: 18px;
+}
+
+.ai-assistant-heading h2 {
+    color: #effaff;
+    font-size: 27px;
+}
+
+.ai-assistant-heading p {
+    color: #a4bdcf;
+}
+
+#ai-assistant-form textarea {
+    min-height: 110px;
+    border: 1px solid rgba(53, 230, 255, .3);
+    border-radius: 15px;
+    background: rgba(3, 17, 32, .9);
+}
+
+#ai-submit {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(120deg, #35e6ff, #00bfae);
+    color: #03101f;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: .3s;
+}
+
+#ai-submit:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0 22px rgba(53, 230, 255, .3);
+}
+
+#ai-status {
+    margin-top: 15px;
+    color: #35e6ff;
+    text-align: center;
+}
+
+#ai-answer {
+    margin-top: 22px;
+    padding: 22px;
+    border-radius: 15px;
+    background: rgba(16, 48, 70, .8);
+    border: 1px solid rgba(53, 230, 255, .2);
+    color: #effaff;
+    white-space: pre-wrap;
+    line-height: 2;
+    overflow-wrap: anywhere;
+}
+
+@media(max-width: 650px) {
+    .ai-assistant-box {
+        padding: 20px;
+    }
+
+    .ai-assistant-heading h2 {
+        font-size: 22px;
+    }
+}
 """
 
 
@@ -1009,6 +1102,53 @@ function scrollFacts(direction) {
     });
 }
 </script>
+<script>
+(() => {
+    const form = document.getElementById("ai-assistant-form");
+    if (!form) return;
+
+    const questionInput = document.getElementById("ai-question");
+    const submitButton = document.getElementById("ai-submit");
+    const status = document.getElementById("ai-status");
+    const answerBox = document.getElementById("ai-answer");
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const question = questionInput.value.trim();
+        if (!question) return;
+
+        submitButton.disabled = true;
+        status.textContent = "🧠 در حال فکر کردن...";
+        answerBox.hidden = true;
+
+        try {
+            const response = await fetch("/ask-ai", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ question })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "دریافت پاسخ ناموفق بود.");
+            }
+
+            answerBox.textContent = data.answer;
+            answerBox.hidden = false;
+            status.textContent = "✨ پاسخ دستیار علمی:";
+
+        } catch (error) {
+            status.textContent = "خطا: " + error.message;
+        } finally {
+            submitButton.disabled = false;
+        }
+    });
+})();
+</script>
     </body>
     </html>
     """, content=content, title=title, style=STYLE)
@@ -1122,7 +1262,36 @@ def home():
     </header>
 
     <main class="container">
+        <section class="ai-assistant-section" id="ai-assistant">
+            <div class="ai-assistant-box">
 
+                <div class="ai-assistant-heading">
+                    <span>🧠 دستیار هوشمند دنیای علم</span>
+                    <h2>هر سؤالی داری، بپرس!</h2>
+                    <p>
+                        از زیست‌شناسی و پزشکی تا فیزیک، فضا و فناوری.
+                    </p>
+                </div>
+
+                <form id="ai-assistant-form">
+                    <textarea
+                        id="ai-question"
+                        maxlength="1500"
+                        placeholder="مثلاً چرا میتوکندری DNA مخصوص خودش را دارد؟"
+                        required
+                    ></textarea>
+
+                    <button type="submit" id="ai-submit">
+                        ✨ پرسیدن از هوش مصنوعی
+                    </button>
+                </form>
+
+                <div id="ai-status" aria-live="polite"></div>
+
+                <div id="ai-answer" hidden></div>
+
+            </div>
+        </section>
         <section class="section">
             <h2 class="section-title">قلمروهای دانش</h2>
             <p class="section-subtitle">در شاخه‌های مختلف علم کاوش کنید.</p>
@@ -1193,6 +1362,87 @@ def home():
     """
 
     return page(content)
+    # ---------------- AI ASSISTANT ----------------
+
+@app.route("/ask-ai", methods=["POST"])
+def ask_ai():
+    data = request.get_json(silent=True) or {}
+
+    if not isinstance(data, dict):
+        return {"error": "درخواست نامعتبر است."}, 400
+
+    question = str(data.get("question", "")).strip()
+
+    if not question:
+        return {"error": "لطفاً سؤال خود را بنویسید."}, 400
+
+    if len(question) > 1500:
+        return {"error": "سؤال بیش از حد طولانی است."}, 400
+
+    account_id = os.environ.get("CF_ACCOUNT_ID")
+    api_token = os.environ.get("CF_API_TOKEN")
+
+    if not account_id or not api_token:
+        return {"error": "تنظیمات هوش مصنوعی کامل نیست."}, 503
+
+    api_url = (
+        f"https://api.cloudflare.com/client/v4/accounts/"
+        f"{account_id}/ai/v1/chat/completions"
+    )
+
+    payload = {
+        "model": "@cf/google/gemma-4-26b-a4b-it",
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "تو دستیار علمی سایت دنیای علم هستی. "
+                    "به فارسی روان و دقیق پاسخ بده. "
+                    "مفاهیم علمی را ساده و قابل فهم توضیح بده. "
+                    "اطلاعات نامطمئن را قطعی بیان نکن. "
+                    "در موضوعات پزشکی تشخیص قطعی یا نسخه درمانی صادر نکن."
+                )
+            },
+            {
+                "role": "user",
+                "content": question
+            }
+        ],
+        "max_tokens": 700
+    }
+
+    api_request = urllib.request.Request(
+        api_url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_token}",
+            "Content-Type": "application/json"
+        },
+        method="POST"
+    )
+
+    try:
+        with urllib.request.urlopen(api_request, timeout=45) as response:
+            result = json.loads(response.read().decode("utf-8"))
+
+        answer = result["choices"][0]["message"]["content"]
+
+        return {"answer": answer}
+
+    except urllib.error.HTTPError:
+        return {
+            "error": "سرویس هوش مصنوعی درخواست را نپذیرفت."
+        }, 502
+
+    except urllib.error.URLError:
+        return {
+            "error": "ارتباط با سرویس هوش مصنوعی برقرار نشد."
+        }, 503
+
+    except (KeyError, IndexError, TypeError, ValueError):
+        return {
+            "error": "پاسخ دریافتی از هوش مصنوعی معتبر نیست."
+        }, 502
 # ---------------- ARTICLE PAGE ----------------
 @app.route("/category/<path:category>")
 def category_page(category):
