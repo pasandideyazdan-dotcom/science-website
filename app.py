@@ -691,6 +691,72 @@ input:focus, textarea:focus, select:focus {
         animation: none;
     }
 }
+/* SCIENCE FACTS CAROUSEL */
+
+.facts-section {
+    padding: 45px 0;
+}
+
+.facts-carousel {
+    display: flex;
+    gap: 18px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    padding: 15px 3px 25px;
+}
+
+.facts-carousel::-webkit-scrollbar {
+    display: none;
+}
+
+.fact-card {
+    flex: 0 0 290px;
+    min-height: 230px;
+    scroll-snap-align: center;
+    padding: 24px;
+    border-radius: 20px;
+    background: rgba(8, 29, 49, .9);
+    border: 1px solid rgba(53, 230, 255, .25);
+    transition: .3s ease;
+}
+
+.fact-card:hover {
+    transform: translateY(-6px);
+    border-color: #35e6ff;
+    box-shadow: 0 8px 25px rgba(53, 230, 255, .15);
+}
+
+.fact-card .fact-icon {
+    font-size: 38px;
+}
+
+.fact-card h3 {
+    color: #35e6ff;
+}
+
+.fact-card p {
+    color: #a4bdcf;
+}
+
+.facts-controls {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 15px;
+}
+
+.facts-controls button {
+    background: #0b2940;
+    color: #35e6ff;
+    border: 1px solid rgba(53, 230, 255, .35);
+    border-radius: 50%;
+    width: 45px;
+    height: 45px;
+    cursor: pointer;
+    font-size: 20px;
+}
 """
 
 
@@ -924,6 +990,25 @@ def page(content, title="دنیای علم"):
     });
 })();
 </script>
+ <script>
+function scrollFacts(direction) {
+    const carousel = document.getElementById("facts-carousel");
+
+    if (!carousel) return;
+
+    const card = carousel.querySelector(".fact-card");
+
+    if (!card) return;
+
+    const gap = 18;
+    const step = card.getBoundingClientRect().width + gap;
+
+    carousel.scrollBy({
+        left: direction * step,
+        behavior: "smooth"
+    });
+}
+</script>
     </body>
     </html>
     """, content=content, title=title, style=STYLE)
@@ -1046,7 +1131,45 @@ def home():
                 {category_cards}
             </div>
         </section>
+        <section class="facts-section">
+            <h2 class="section-title">✨ دانستنی‌های شگفت‌انگیز</h2>
+            <p class="section-subtitle">
+                هر ورق، یک کشف تازه!
+            </p>
 
+            <div class="facts-carousel" id="facts-carousel">
+
+                <div class="fact-card">
+                    <span class="fact-icon">🧠</span>
+                    <h3>مغز انسان</h3>
+                    <p>بافت خود مغز گیرنده درد ندارد؛ اما پرده‌های اطراف مغز می‌توانند درد را احساس کنند.</p>
+                </div>
+
+                <div class="fact-card">
+                    <span class="fact-icon">🧬</span>
+                    <h3>راز میتوکندری</h3>
+                    <p>میتوکندری علاوه بر DNA هسته‌ای سلول، DNA اختصاصی خودش را هم دارد.</p>
+                </div>
+
+                <div class="fact-card">
+                    <span class="fact-icon">🐙</span>
+                    <h3>اختاپوس شگفت‌انگیز</h3>
+                    <p>اختاپوس سه قلب دارد؛ دو قلب خون را به آبشش‌ها و یکی به بدن می‌فرستد.</p>
+                </div>
+
+                <div class="fact-card">
+                    <span class="fact-icon">🩸</span>
+                    <h3>گلبول قرمز</h3>
+                    <p>گلبول قرمز بالغ انسان هسته ندارد و فضای بیشتری برای حمل هموگلوبین دارد.</p>
+                </div>
+
+            </div>
+
+            <div class="facts-controls">
+                <button type="button" onclick="scrollFacts(-1)">→</button>
+                <button type="button" onclick="scrollFacts(1)">←</button>
+            </div>
+        </section>
         <section class="section" id="articles">
             <h2 class="section-title">آخرین مقالات</h2>
             <p class="section-subtitle">
