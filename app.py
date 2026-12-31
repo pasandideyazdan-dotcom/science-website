@@ -667,6 +667,7 @@ def page(content, title="دنیای علم"):
 </div>
             </div>
         </nav>
+       <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
         {{ content|safe }}
         <footer>
             <div class="container">
@@ -674,7 +675,6 @@ def page(content, title="دنیای علم"):
             </div>
         </footer>
         
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
 <script>
 (() => {
@@ -995,7 +995,7 @@ def category_page(category):
             <p>به‌زودی پژوهش‌ها و مطالب تازه‌ای در این بخش قرار می‌گیرند.</p>
         </div>
         """
-dna_script = """
+    dna_script = """
 <script>
 (function () {
     const canvas = document.getElementById("dna-3d");
@@ -1133,7 +1133,7 @@ dna_script = """
     animate();
 })();
 </script>
-"""
+    """
     if category == "زیست‌شناسی":
 
         content = f"""
