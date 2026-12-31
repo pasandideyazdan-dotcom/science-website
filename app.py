@@ -666,6 +666,31 @@ input:focus, textarea:focus, select:focus {
     width: 100%;
     height: 100%;
 }
+/* ANIMATED EMOJIS */
+
+.animated-emoji {
+    display: inline-block;
+    transform-origin: center;
+    animation: emoji-float 3s ease-in-out infinite;
+    animation-delay: var(--emoji-delay, 0s);
+}
+
+@keyframes emoji-float {
+    0%, 100% {
+        transform: translateY(0) rotate(-3deg) scale(1);
+    }
+
+    50% {
+        transform: translateY(-5px) rotate(3deg) scale(1.08);
+        filter: drop-shadow(0 0 5px rgba(53, 230, 255, .4));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animated-emoji {
+        animation: none;
+    }
+}
 """
 
 
@@ -835,7 +860,70 @@ def page(content, title="دنیای علم"):
     animate();
 })();
 </script>
+<script>
+(() => {
+    if (!Intl.Segmenter) return;
 
+    const segmenter = new Intl.Segmenter("fa", {
+        granularity: "grapheme"
+    });
+
+    const emojiPattern =
+        /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+
+    const walker = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT
+    );
+
+    const nodes = [];
+
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const parent = node.parentElement;
+
+        if (
+            parent &&
+            !parent.closest(
+                "script, style, textarea, input, select, option, code, pre"
+            )
+        ) {
+            nodes.push(node);
+        }
+    }
+
+    nodes.forEach(node => {
+        const fragment = document.createDocumentFragment();
+        let changed = false;
+
+        for (const part of segmenter.segment(node.nodeValue)) {
+            const character = part.segment;
+
+            if (emojiPattern.test(character)) {
+                const span = document.createElement("span");
+
+                span.className = "animated-emoji";
+                span.style.setProperty(
+                    "--emoji-delay",
+                    Math.random() * 1.5 + "s"
+                );
+
+                span.textContent = character;
+                fragment.appendChild(span);
+                changed = true;
+            } else {
+                fragment.appendChild(
+                    document.createTextNode(character)
+                );
+            }
+        }
+
+        if (changed) {
+            node.replaceWith(fragment);
+        }
+    });
+})();
+</script>
     </body>
     </html>
     """, content=content, title=title, style=STYLE)
