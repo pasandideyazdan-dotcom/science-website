@@ -1,25 +1,30 @@
 
 import os
-import sqlite3
-import secrets
 import hmac
+import secrets
 from datetime import datetime
 from functools import wraps
 
-from flask import (
-    Flask, request, redirect, url_for,
-    session, render_template_string, abort
-)
+import psycopg
+from psycopg.rows import dict_row
 
-app = Flask(__name__)
+from flask import (
+    Flask,
+    request,
+    redirect,
+    url_for,
+    session,
+    render_template_string,
+    abort,
+)
 
 # ---------------- CONFIGURATION ----------------
 
+app = Flask(__name__)
+
 app.secret_key = os.environ.get("SECRET_KEY")
-
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
-
-DATABASE = os.environ.get("DATABASE_PATH", "articles.db")
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
 if not app.secret_key:
     raise RuntimeError("SECRET_KEY is not configured.")
@@ -27,74 +32,67 @@ if not app.secret_key:
 if not ADMIN_PASSWORD:
     raise RuntimeError("ADMIN_PASSWORD is not configured.")
 
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL is not configured.")
+
+# Render may provide postgres:// URLs.
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace(
+        "postgres://", "postgresql://", 1
+    )
+
+
 # ---------------- DATABASE ----------------
 
 def get_db():
-    conn = sqlite3.connect(DATABASE)
-    conn.row_factory = sqlite3.Row
-    return conn
+    return psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row
+    )
 
 
 def init_db():
-    folder = os.path.dirname(os.path.abspath(DATABASE))
-    os.makedirs(folder, exist_ok=True)
-
     conn = get_db()
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS articles (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            category TEXT NOT NULL,
-            content TEXT NOT NULL,
-            image_url TEXT DEFAULT '',
-            created_at TEXT NOT NULL
-        )
-    """)
-
-    # Upgrade older database versions if necessary
-    columns = [
-        row["name"]
-        for row in conn.execute("PRAGMA table_info(articles)").fetchall()
-    ]
-
-    if "image_url" not in columns:
-        conn.execute(
-            "ALTER TABLE articles ADD COLUMN image_url TEXT DEFAULT ''"
-        )
-
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS articles (
+                id BIGSERIAL PRIMARY KEY,
+                title TEXT NOT NULL,
+                category TEXT NOT NULL,
+                content TEXT NOT NULL,
+                image_url TEXT DEFAULT '',
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.commit()
+    finally:
+        conn.close()
 
 
 init_db()
 
+
 # ---------------- SECURITY ----------------
 
-def csrf_token():
+def get_csrf_token():
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_urlsafe(32)
     return session["csrf_token"]
 
 
 def check_csrf():
-    token = request.form.get("csrf_token", "")
-    saved_token = session.get("csrf_token", "")
+    submitted = request.form.get("csrf_token", "")
+    saved = session.get("csrf_token", "")
 
-    if not saved_token or not hmac.compare_digest(token, saved_token):
-        abort(400, description="Invalid security token")
-
-
-@app.context_processor
-def inject_csrf():
-    return {"csrf_token": csrf_token}
+    if not saved or not hmac.compare_digest(submitted, saved):
+        abort(400, "درخواست نامعتبر است. صفحه را دوباره بارگذاری کنید.")
 
 
 def login_required(func):
     @wraps(func)
     def wrapper(*args, **kwargs):
         if not session.get("admin_logged_in"):
-            return redirect(url_for("admin_login"))
+            return redirect(url_for("admin"))
         return func(*args, **kwargs)
     return wrapper
 
@@ -102,540 +100,628 @@ def login_required(func):
 # ---------------- DESIGN ----------------
 
 STYLE = """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap');
+
+:root {
+    --bg: #07111f;
+    --panel: #101f31;
+    --panel2: #14283c;
+    --text: #edf7ff;
+    --muted: #9aafc2;
+    --accent: #20d6c2;
+    --accent2: #0eaa9b;
+    --border: rgba(255,255,255,.09);
+}
 
 * {
-    margin: 0;
-    padding: 0;
     box-sizing: border-box;
 }
 
 body {
+    margin: 0;
+    background:
+        radial-gradient(circle at 85% 5%, rgba(32,214,194,.10), transparent 30%),
+        radial-gradient(circle at 5% 40%, rgba(25,100,180,.10), transparent 30%),
+        var(--bg);
+    color: var(--text);
     font-family: 'Vazirmatn', sans-serif;
-    background: #07111f;
-    color: #edf5fa;
+    direction: rtl;
     line-height: 1.9;
 }
 
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
 .container {
-    width: 90%;
-    max-width: 1150px;
+    width: min(1120px, 92%);
     margin: auto;
 }
 
 nav {
-    background: rgba(7,17,31,.96);
-    border-bottom: 1px solid rgba(69,228,208,.15);
-    padding: 17px 0;
+    border-bottom: 1px solid var(--border);
+    background: rgba(7,17,31,.85);
+    backdrop-filter: blur(14px);
+    position: sticky;
+    top: 0;
+    z-index: 10;
 }
 
-.nav-content {
+.nav-inner {
+    min-height: 75px;
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 15px;
+    justify-content: space-between;
+    gap: 20px;
 }
 
 .logo {
     font-size: 23px;
-    color: #45e4d0;
-    font-weight: 800;
-    text-decoration: none;
+    font-weight: 900;
+    color: var(--accent);
 }
 
-nav a, .nav-link {
-    color: #c3d0dd;
-    text-decoration: none;
-    margin-left: 17px;
+.nav-links {
+    display: flex;
+    gap: 22px;
+    color: var(--muted);
     font-size: 14px;
 }
 
-nav a:hover {
-    color: #45e4d0;
+.nav-links a:hover {
+    color: var(--accent);
 }
 
 .hero {
-    padding: 90px 0;
-    background:
-        radial-gradient(circle at 15% 20%, #087e8530, transparent 35%),
-        #07111f;
+    padding: 100px 0 90px;
+    text-align: center;
 }
 
-.tag {
-    color: #45e4d0;
-    background: #45e4d015;
-    border: 1px solid #45e4d044;
-    border-radius: 30px;
-    display: inline-block;
-    padding: 5px 17px;
-    margin-bottom: 20px;
-    font-size: 13px;
+.eyebrow {
+    color: var(--accent);
+    font-size: 14px;
+    letter-spacing: 2px;
 }
 
-h1 {
-    font-size: clamp(36px, 6vw, 64px);
-    line-height: 1.5;
-    margin-bottom: 10px;
+.hero h1 {
+    font-size: clamp(35px, 6vw, 64px);
+    line-height: 1.4;
+    margin: 15px 0;
+    font-weight: 900;
 }
 
-h1 span, .accent {
-    color: #45e4d0;
-}
-
-.founder {
-    color: #45e4d0;
-    font-size: 19px;
-    margin-bottom: 18px;
-    font-weight: 600;
+.hero h1 span {
+    color: var(--accent);
 }
 
 .hero p {
-    color: #aab9c9;
-    max-width: 680px;
-    margin-bottom: 25px;
-}
-
-section {
-    padding: 65px 0;
-}
-
-.section-title {
-    font-size: 29px;
-    margin-bottom: 28px;
-}
-
-.cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 20px;
-}
-
-.card {
-    background: linear-gradient(145deg, #101f31, #0b1726);
-    border: 1px solid #ffffff12;
-    border-radius: 15px;
-    padding: 25px;
-    transition: .25s;
-}
-
-.card:hover {
-    transform: translateY(-5px);
-    border-color: #45e4d077;
-}
-
-.card h3 {
-    color: #45e4d0;
-    margin-bottom: 10px;
-}
-
-.card p, .muted {
-    color: #9aabbb;
-    font-size: 14px;
+    color: var(--muted);
+    max-width: 650px;
+    margin: 15px auto 30px;
 }
 
 .button {
     display: inline-block;
-    background: #45e4d0;
-    color: #07111f;
-    padding: 10px 22px;
-    border: 0;
-    border-radius: 8px;
-    text-decoration: none;
+    padding: 11px 24px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #04151a;
+    font-weight: 800;
+    border: none;
     font-family: inherit;
-    font-weight: 700;
     cursor: pointer;
     font-size: 14px;
 }
 
 .button:hover {
-    opacity: .85;
+    background: #69f0df;
 }
 
 .button.secondary {
-    background: #203449;
-    color: white;
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
 }
 
-.button.danger {
-    background: #a83248;
-    color: white;
+.section {
+    padding: 35px 0 70px;
 }
 
-input, textarea, select {
+.section-title {
+    font-size: 25px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.section-subtitle {
+    color: var(--muted);
+    margin-top: 0;
+}
+
+.categories {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+    margin: 25px 0 45px;
+}
+
+.category {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 17px;
+    padding: 22px;
+    transition: .2s;
+}
+
+.category:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent);
+}
+
+.category strong {
+    display: block;
+    color: var(--accent);
+    font-size: 17px;
+}
+
+.category small {
+    color: var(--muted);
+}
+
+.articles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px;
+    margin-top: 25px;
+}
+
+.article-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    transition: .2s;
+}
+
+.article-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(32,214,194,.5);
+}
+
+.article-card img {
     width: 100%;
-    padding: 13px;
-    margin: 8px 0 18px;
-    background: #0b1929;
-    color: white;
-    border: 1px solid #294054;
-    border-radius: 8px;
-    font-family: inherit;
-    font-size: 14px;
+    height: 180px;
+    object-fit: cover;
+    background: var(--panel2);
 }
 
-textarea {
-    min-height: 230px;
-    resize: vertical;
+.article-card .card-body {
+    padding: 20px;
 }
 
-label {
-    color: #c8d7e4;
-    font-size: 14px;
+.tag {
+    color: var(--accent);
+    font-size: 12px;
 }
 
-.form-box {
-    max-width: 750px;
-    margin: 35px auto;
-    padding: 30px;
-    background: #101f31;
-    border: 1px solid #ffffff12;
-    border-radius: 15px;
+.article-card h3 {
+    margin: 8px 0;
+    font-size: 18px;
+}
+
+.article-card p {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.read-more {
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
 }
 
 .article-content {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 30px;
+    border-radius: 18px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    color: #c7d3df;
-    line-height: 2.2;
-    margin-top: 25px;
 }
 
 .article-image {
     width: 100%;
     max-height: 420px;
     object-fit: cover;
-    border-radius: 13px;
-    margin-top: 20px;
+    border-radius: 18px;
+    margin: 20px 0;
 }
 
-.article-meta {
-    color: #8297aa;
+.founder {
+    background: linear-gradient(120deg, #102b3b, #102033);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 35px;
+    text-align: center;
+    margin: 30px 0 65px;
+}
+
+.founder h2 {
+    color: var(--accent);
+}
+
+footer {
+    border-top: 1px solid var(--border);
+    padding: 25px 0;
+    color: var(--muted);
+    text-align: center;
     font-size: 13px;
-    margin-top: 10px;
+}
+
+.form-box {
+    max-width: 650px;
+    margin: 55px auto;
+    background: var(--panel);
+    padding: 30px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+}
+
+input, textarea, select {
+    width: 100%;
+    padding: 13px;
+    margin: 8px 0 18px;
+    background: #081625;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+textarea {
+    min-height: 250px;
+    resize: vertical;
+}
+
+label {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--panel);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.admin-table th, .admin-table td {
+    padding: 13px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+}
+
+.admin-table th {
+    color: var(--accent);
+}
+
+.admin-table td {
+    font-size: 13px;
 }
 
 .admin-actions {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
-    margin-top: 18px;
 }
 
-footer {
-    text-align: center;
-    padding: 30px;
-    color: #74869a;
-    background: #050d18;
-    font-size: 13px;
-    margin-top: 60px;
+.danger {
+    color: #ff7777;
 }
 
-footer span {
-    color: #45e4d0;
-}
+@media(max-width:650px) {
+    .nav-links {
+        gap: 10px;
+        font-size: 12px;
+    }
 
-@media(max-width:600px) {
-    .hero { padding: 65px 0; }
-    .form-box { padding: 20px; }
+    .hero {
+        padding: 65px 0;
+    }
+
+    .form-box {
+        padding: 20px;
+    }
+
+    .admin-table {
+        font-size: 12px;
+    }
 }
-</style>
 """
 
 
-def page(title, content):
+def page(content, title="دنیای علم"):
     return render_template_string("""
     <!DOCTYPE html>
     <html lang="fa" dir="rtl">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{{ title }} | دنیای علم</title>
-        {{ style|safe }}
+        <title>{{ title }}</title>
+        <style>{{ style|safe }}</style>
     </head>
     <body>
         <nav>
-            <div class="container nav-content">
-                <a class="logo" href="{{ url_for('home') }}">دنیای علم.</a>
-                <div>
+            <div class="container nav-inner">
+                <a class="logo" href="{{ url_for('home') }}">دنیای علم</a>
+                <div class="nav-links">
                     <a href="{{ url_for('home') }}">خانه</a>
                     <a href="{{ url_for('home') }}#articles">مقالات</a>
-                    <a href="{{ url_for('admin_login') }}">مدیریت</a>
+                    <a href="{{ url_for('home') }}#about">درباره ما</a>
                 </div>
             </div>
         </nav>
-
         {{ content|safe }}
-
         <footer>
-            © 2026 دنیای علم |
-            ساخته‌شده با <span>علاقه به دانش</span>
+            <div class="container">
+                دنیای علم | جایی برای کشف، یادگیری و دانستن
+            </div>
         </footer>
     </body>
     </html>
-    """, title=title, content=content, style=STYLE)
+    """, content=content, title=title, style=STYLE)
 
 
-# ---------------- HOME PAGE ----------------
+# ---------------- HOME ----------------
 
 @app.route("/")
 def home():
     conn = get_db()
-    articles = conn.execute(
-        "SELECT * FROM articles ORDER BY id DESC"
-    ).fetchall()
-    conn.close()
+    try:
+        articles = conn.execute(
+            "SELECT * FROM articles ORDER BY id DESC"
+        ).fetchall()
+    finally:
+        conn.close()
 
-    content = render_template_string("""
-    <section class="hero">
+    cards = ""
+
+    for article in articles:
+        image = ""
+        if article["image_url"]:
+            image = f'<img src="{article["image_url"]}" alt="تصویر مقاله">'
+
+        excerpt = article["content"][:150]
+
+        cards += f"""
+        <article class="article-card">
+            {image}
+            <div class="card-body">
+                <span class="tag">{article["category"]}</span>
+                <h3>{article["title"]}</h3>
+                <p>{excerpt}</p>
+                <a class="read-more"
+                   href="{url_for('article', article_id=article['id'])}">
+                   مطالعه مقاله ←
+                </a>
+            </div>
+        </article>
+        """
+
+    if not cards:
+        cards = """
+        <p class="section-subtitle">
+            هنوز مقاله‌ای منتشر نشده است. به‌زودی مطالب علمی جدید اضافه می‌شوند.
+        </p>
+        """
+
+    content = f"""
+    <header class="hero">
         <div class="container">
-            <div class="tag">SCIENCE WORLD</div>
-
-            <h1>
-                به دنیای بی‌پایان
-                <span>علم</span>
-                خوش آمدید
-            </h1>
-
-            <div class="founder">دکتر یزدان پسندیده</div>
-
+            <div class="eyebrow">SCIENCE • KNOWLEDGE • DISCOVERY</div>
+            <h1>به دنیای <span>علم</span> خوش آمدید</h1>
             <p>
-                جایی برای کشف ناشناخته‌ها، شناخت جهان و
-                درک عمیق‌تر شگفتی‌های علم؛ از زیست‌شناسی
-                و پزشکی تا علوم اعصاب و فناوری.
+                علم، پنجره‌ای به سوی ناشناخته‌هاست.
+                اینجا با دنیای زیست‌شناسی، پزشکی، فناوری و کشفیات علمی همراه شوید.
             </p>
-
-            <a href="#fields" class="button">کاوش در علم</a>
+            <a class="button" href="#articles">مطالعه مقالات</a>
         </div>
-    </section>
+    </header>
 
-    <section id="fields">
-        <div class="container">
-            <h2 class="section-title">
-                قلمروهای <span class="accent">دانش</span>
-            </h2>
+    <main class="container">
+        <section class="section">
+            <h2 class="section-title">قلمروهای دانش</h2>
+            <p class="section-subtitle">در شاخه‌های مختلف علم کاوش کنید.</p>
 
-            <div class="cards">
-                <div class="card">
-                    <h3>🧬 زیست‌شناسی</h3>
-                    <p>شناخت حیات، ژنتیک، سلول‌ها و تکامل.</p>
+            <div class="categories">
+                <div class="category">
+                    <strong>زیست‌شناسی</strong>
+                    <small>رازهای حیات و موجودات زنده</small>
                 </div>
-
-                <div class="card">
-                    <h3>🩺 پزشکی</h3>
-                    <p>بررسی بدن انسان، بیماری‌ها و درمان‌ها.</p>
+                <div class="category">
+                    <strong>پزشکی</strong>
+                    <small>دانش بدن انسان و سلامت</small>
                 </div>
-
-                <div class="card">
-                    <h3>🧠 علوم اعصاب</h3>
-                    <p>کاوش در مغز، نورون‌ها، حافظه و یادگیری.</p>
+                <div class="category">
+                    <strong>علوم اعصاب</strong>
+                    <small>مغز، نورون‌ها و ذهن</small>
                 </div>
-
-                <div class="card">
-                    <h3>⚛️ فیزیک و فناوری</h3>
-                    <p>قوانین طبیعت، فناوری‌های نوین و هوش مصنوعی.</p>
+                <div class="category">
+                    <strong>فناوری</strong>
+                    <small>نوآوری‌ها و آینده بشر</small>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section id="articles">
-        <div class="container">
-            <h2 class="section-title">
-                آخرین <span class="accent">مقالات</span>
-            </h2>
+        <section class="section" id="articles">
+            <h2 class="section-title">آخرین مقالات</h2>
+            <p class="section-subtitle">تازه‌ترین مطالب منتشرشده در دنیای علم</p>
+            <div class="articles">{cards}</div>
+        </section>
 
-            {% if articles %}
-            <div class="cards">
-                {% for article in articles %}
-                <div class="card">
-                    <div class="tag">{{ article.category }}</div>
-                    <h3>{{ article.title }}</h3>
-                    <p>{{ article.content[:170] }}...</p>
-                    <p class="article-meta">{{ article.created_at }}</p>
-                    <a class="button" href="{{ url_for('article_detail', article_id=article.id) }}">
-                        مطالعه مقاله
-                    </a>
-                </div>
-                {% endfor %}
-            </div>
-            {% else %}
-            <div class="card">
-                <h3>هنوز مقاله‌ای منتشر نشده است.</h3>
-                <p>به‌زودی مطالب علمی در این بخش قرار می‌گیرند.</p>
-            </div>
-            {% endif %}
-        </div>
-    </section>
-
-    <section>
-        <div class="container">
-            <h2 class="section-title">
-                درباره <span class="accent">دنیای علم</span>
-            </h2>
-            <p class="muted">
-                دنیای علم فضایی برای گسترش دانش، ترویج تفکر علمی
-                و کشف شگفتی‌های جهان است.
+        <section class="founder" id="about">
+            <h2>دکتر یزدان پسندیده</h2>
+            <p>
+                بنیان‌گذار دنیای علم؛
+                با هدف گسترش دانش، کنجکاوی و علاقه به کشف جهان.
             </p>
-        </div>
-    </section>
-    """, articles=articles)
+        </section>
+    </main>
+    """
 
-    return page("خانه", content)
+    return page(content)
 
 
 # ---------------- ARTICLE PAGE ----------------
 
 @app.route("/article/<int:article_id>")
-def article_detail(article_id):
+def article(article_id):
     conn = get_db()
-    article = conn.execute(
-        "SELECT * FROM articles WHERE id = ?",
-        (article_id,)
-    ).fetchone()
-    conn.close()
+    try:
+        item = conn.execute(
+            "SELECT * FROM articles WHERE id = %s",
+            (article_id,)
+        ).fetchone()
+    finally:
+        conn.close()
 
-    if article is None:
+    if not item:
         abort(404)
 
-    content = render_template_string("""
-    <section>
-        <div class="container">
-            <div class="tag">{{ article.category }}</div>
-            <h1>{{ article.title }}</h1>
-            <p class="article-meta">{{ article.created_at }}</p>
+    image = ""
+    if item["image_url"]:
+        image = f'<img class="article-image" src="{item["image_url"]}" alt="تصویر مقاله">'
 
-            {% if article.image_url %}
-            <img class="article-image"
-                 src="{{ article.image_url }}"
-                 alt="{{ article.title }}">
-            {% endif %}
+    content = f"""
+    <main class="container section">
+        <a class="read-more" href="{url_for('home')}">← بازگشت به خانه</a>
+        <h1>{item["title"]}</h1>
+        <p class="tag">{item["category"]} | {item["created_at"]}</p>
+        {image}
+        <div class="article-content">{item["content"]}</div>
+    </main>
+    """
 
-            <div class="article-content">{{ article.content }}</div>
-
-            <br>
-            <a class="button secondary" href="{{ url_for('home') }}">
-                بازگشت به خانه
-            </a>
-        </div>
-    </section>
-    """, article=article)
-
-    return page(article["title"], content)
+    return page(content, item["title"])
 
 
 # ---------------- ADMIN LOGIN ----------------
 
 @app.route("/admin", methods=["GET", "POST"])
-def admin_login():
+def admin():
     error = ""
 
     if request.method == "POST":
         check_csrf()
-
         password = request.form.get("password", "")
 
         if hmac.compare_digest(password, ADMIN_PASSWORD):
             session.clear()
             session["admin_logged_in"] = True
-            csrf_token()
-            return redirect(url_for("admin_dashboard"))
+            session["csrf_token"] = secrets.token_urlsafe(32)
+            return redirect(url_for("dashboard"))
 
-        error = "رمز عبور اشتباه است."
+        error = '<p class="danger">رمز عبور اشتباه است.</p>'
 
-    content = render_template_string("""
+    token = get_csrf_token()
+
+    content = f"""
     <div class="container">
         <div class="form-box">
-            <h2 class="section-title">ورود به پنل مدیریت</h2>
-
-            {% if error %}
-            <p style="color:#ff7788">{{ error }}</p>
-            {% endif %}
-
+            <h2>ورود مدیر</h2>
+            <p class="section-subtitle">برای مدیریت مقالات وارد شوید.</p>
+            {error}
             <form method="POST">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
+                <input type="hidden" name="csrf_token" value="{token}">
                 <label>رمز عبور مدیر</label>
-                <input type="password" name="password"
-                       placeholder="رمز عبور" required>
-
-                <button class="button" type="submit">ورود</button>
+                <input type="password" name="password" required>
+                <button class="button" type="submit">ورود به پنل</button>
             </form>
         </div>
     </div>
-    """, error=error)
+    """
 
-    return page("ورود مدیر", content)
+    return page(content, "ورود مدیر | دنیای علم")
 
 
 # ---------------- ADMIN DASHBOARD ----------------
 
 @app.route("/admin/dashboard")
 @login_required
-def admin_dashboard():
+def dashboard():
     conn = get_db()
-    articles = conn.execute(
-        "SELECT * FROM articles ORDER BY id DESC"
-    ).fetchall()
-    conn.close()
+    try:
+        articles = conn.execute(
+            "SELECT * FROM articles ORDER BY id DESC"
+        ).fetchall()
+    finally:
+        conn.close()
 
-    content = render_template_string("""
-    <section>
-        <div class="container">
-            <h1>پنل <span>مدیریت</span></h1>
-            <p class="muted">مدیریت محتوای دنیای علم</p>
+    rows = ""
 
-            <div class="admin-actions">
-                <a class="button" href="{{ url_for('new_article') }}">
-                    + نوشتن مقاله جدید
-                </a>
-
-                <form method="POST" action="{{ url_for('admin_logout') }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="button danger" type="submit">خروج</button>
-                </form>
-            </div>
-
-            <br>
-            <h2 class="section-title">مقالات منتشرشده</h2>
-
-            {% if articles %}
-            <div class="cards">
-                {% for article in articles %}
-                <div class="card">
-                    <div class="tag">{{ article.category }}</div>
-                    <h3>{{ article.title }}</h3>
-                    <p class="article-meta">{{ article.created_at }}</p>
-
-                    <div class="admin-actions">
-                        <a class="button" href="{{ url_for('edit_article', article_id=article.id) }}">
-                            ویرایش
-                        </a>
-
-                        <a class="button secondary"
-                           href="{{ url_for('article_detail', article_id=article.id) }}">
-                            مشاهده
-                        </a>
-
-                        <form method="POST"
-                              action="{{ url_for('delete_article', article_id=article.id) }}"
-                              onsubmit="return confirm('از حذف این مقاله مطمئنی؟')">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button class="button danger" type="submit">حذف</button>
-                        </form>
-                    </div>
+    for item in articles:
+        rows += f"""
+        <tr>
+            <td>{item["id"]}</td>
+            <td>{item["title"]}</td>
+            <td>{item["category"]}</td>
+            <td>{item["created_at"]}</td>
+            <td>
+                <div class="admin-actions">
+                    <a class="read-more"
+                       href="{url_for('edit_article', article_id=item['id'])}">
+                       ویرایش
+                    </a>
+                    <form method="POST"
+                          action="{url_for('delete_article', article_id=item['id'])}"
+                          onsubmit="return confirm('از حذف این مقاله مطمئن هستید؟')">
+                        <input type="hidden" name="csrf_token"
+                               value="{get_csrf_token()}">
+                        <button class="danger" type="submit">حذف</button>
+                    </form>
+                    <a class="read-more"
+                       href="{url_for('article', article_id=item['id'])}">
+                       مشاهده
+                    </a>
                 </div>
-                {% endfor %}
-            </div>
-            {% else %}
-            <div class="card">هنوز مقاله‌ای ثبت نشده است.</div>
-            {% endif %}
-        </div>
-    </section>
-    """, articles=articles)
+            </td>
+        </tr>
+        """
 
-    return page("داشبورد مدیریت", content)
+    if not rows:
+        rows = '<tr><td colspan="5">هنوز مقاله‌ای ثبت نشده است.</td></tr>'
+
+    content = f"""
+    <main class="container section">
+        <h1>پنل مدیریت دنیای علم</h1>
+        <p class="section-subtitle">مدیریت و انتشار مطالب علمی</p>
+
+        <div class="admin-actions">
+            <a class="button" href="{url_for('new_article')}">+ انتشار مقاله جدید</a>
+            <a class="button secondary" href="{url_for('logout')}">خروج از پنل</a>
+            <a class="button secondary" href="{url_for('home')}">مشاهده سایت</a>
+        </div>
+
+        <br>
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>شناسه</th>
+                    <th>عنوان</th>
+                    <th>دسته‌بندی</th>
+                    <th>تاریخ</th>
+                    <th>عملیات</th>
+                </tr>
+            </thead>
+            <tbody>{rows}</tbody>
+        </table>
+    </main>
+    """
+
+    return page(content, "پنل مدیریت | دنیای علم")
 
 
 # ---------------- NEW ARTICLE ----------------
@@ -643,79 +729,75 @@ def admin_dashboard():
 @app.route("/admin/new", methods=["GET", "POST"])
 @login_required
 def new_article():
-    error = ""
-
     if request.method == "POST":
         check_csrf()
 
         title = request.form.get("title", "").strip()
         category = request.form.get("category", "").strip()
-        article_content = request.form.get("content", "").strip()
+        content_text = request.form.get("content", "").strip()
         image_url = request.form.get("image_url", "").strip()
 
-        if not title or not category or not article_content:
-            error = "عنوان، دسته‌بندی و متن مقاله الزامی هستند."
-        elif len(title) > 200 or len(article_content) > 100000:
-            error = "حجم عنوان یا متن مقاله بیش از حد مجاز است."
-        else:
-            conn = get_db()
+        if not title or not category or not content_text:
+            abort(400, "عنوان، دسته‌بندی و متن مقاله الزامی هستند.")
+
+        conn = get_db()
+        try:
             conn.execute("""
                 INSERT INTO articles
                 (title, category, content, image_url, created_at)
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (%s, %s, %s, %s, %s)
             """, (
                 title,
                 category,
-                article_content,
+                content_text,
                 image_url,
                 datetime.now().strftime("%Y-%m-%d %H:%M")
             ))
             conn.commit()
+        finally:
             conn.close()
 
-            return redirect(url_for("admin_dashboard"))
+        return redirect(url_for("dashboard"))
 
-    content = render_template_string("""
-    <div class="container">
+    token = get_csrf_token()
+
+    content = f"""
+    <main class="container">
         <div class="form-box">
-            <h2 class="section-title">انتشار مقاله جدید</h2>
-
-            {% if error %}
-            <p style="color:#ff7788">{{ error }}</p>
-            {% endif %}
-
+            <h2>انتشار مقاله جدید</h2>
             <form method="POST">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="csrf_token" value="{token}">
 
                 <label>عنوان مقاله</label>
-                <input name="title" maxlength="200" required>
+                <input name="title" required>
 
                 <label>دسته‌بندی</label>
                 <select name="category" required>
-                    <option value="">انتخاب دسته‌بندی</option>
+                    <option value="">انتخاب کنید</option>
                     <option>زیست‌شناسی</option>
                     <option>پزشکی</option>
                     <option>علوم اعصاب</option>
+                    <option>فناوری</option>
+                    <option>ژنتیک</option>
+                    <option>شیمی</option>
                     <option>فیزیک</option>
-                    <option>فناوری و هوش مصنوعی</option>
-                    <option>سایر علوم</option>
+                    <option>سایر</option>
                 </select>
 
-                <label>لینک تصویر (اختیاری)</label>
-                <input name="image_url" type="url"
-                       placeholder="https://example.com/image.jpg">
+                <label>آدرس تصویر مقاله (اختیاری)</label>
+                <input name="image_url" type="url" placeholder="https://example.com/image.jpg">
 
                 <label>متن مقاله</label>
                 <textarea name="content" required></textarea>
 
                 <button class="button" type="submit">انتشار مقاله</button>
-                <a class="button secondary" href="{{ url_for('admin_dashboard') }}">بازگشت</a>
+                <a class="button secondary" href="{url_for('dashboard')}">بازگشت</a>
             </form>
         </div>
-    </div>
-    """, error=error)
+    </main>
+    """
 
-    return page("مقاله جدید", content)
+    return page(content, "انتشار مقاله | دنیای علم")
 
 
 # ---------------- EDIT ARTICLE ----------------
@@ -724,91 +806,79 @@ def new_article():
 @login_required
 def edit_article(article_id):
     conn = get_db()
-    article = conn.execute(
-        "SELECT * FROM articles WHERE id = ?",
-        (article_id,)
-    ).fetchone()
-
-    if article is None:
+    try:
+        item = conn.execute(
+            "SELECT * FROM articles WHERE id = %s",
+            (article_id,)
+        ).fetchone()
+    finally:
         conn.close()
-        abort(404)
 
-    error = ""
+    if not item:
+        abort(404)
 
     if request.method == "POST":
         check_csrf()
 
         title = request.form.get("title", "").strip()
         category = request.form.get("category", "").strip()
-        article_content = request.form.get("content", "").strip()
+        content_text = request.form.get("content", "").strip()
         image_url = request.form.get("image_url", "").strip()
 
-        if not title or not category or not article_content:
-            error = "عنوان، دسته‌بندی و متن مقاله الزامی هستند."
-        elif len(title) > 200 or len(article_content) > 100000:
-            error = "حجم عنوان یا متن مقاله بیش از حد مجاز است."
-        else:
+        if not title or not category or not content_text:
+            abort(400, "عنوان، دسته‌بندی و متن مقاله الزامی هستند.")
+
+        conn = get_db()
+        try:
             conn.execute("""
                 UPDATE articles
-                SET title=?, category=?, content=?, image_url=?
-                WHERE id=?
+                SET title = %s,
+                    category = %s,
+                    content = %s,
+                    image_url = %s
+                WHERE id = %s
             """, (
-                title, category, article_content,
-                image_url, article_id
+                title,
+                category,
+                content_text,
+                image_url,
+                article_id
             ))
             conn.commit()
+        finally:
             conn.close()
 
-            return redirect(url_for("admin_dashboard"))
+        return redirect(url_for("dashboard"))
 
-    conn.close()
+    token = get_csrf_token()
 
-    content = render_template_string("""
-    <div class="container">
+    content = f"""
+    <main class="container">
         <div class="form-box">
-            <h2 class="section-title">ویرایش مقاله</h2>
-
-            {% if error %}
-            <p style="color:#ff7788">{{ error }}</p>
-            {% endif %}
-
+            <h2>ویرایش مقاله</h2>
             <form method="POST">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="csrf_token" value="{token}">
 
                 <label>عنوان مقاله</label>
-                <input name="title" value="{{ article.title }}" maxlength="200" required>
+                <input name="title" value="{item["title"]}" required>
 
                 <label>دسته‌بندی</label>
-                <select name="category" required>
-                    {% for cat in categories %}
-                    <option value="{{ cat }}"
-                        {% if cat == article.category %}selected{% endif %}>
-                        {{ cat }}
-                    </option>
-                    {% endfor %}
-                </select>
+                <input name="category" value="{item["category"]}" required>
 
-                <label>لینک تصویر</label>
-                <input name="image_url" type="url" value="{{ article.image_url or '' }}">
+                <label>آدرس تصویر</label>
+                <input name="image_url" type="url" value="{item["image_url"] or ''}">
 
                 <label>متن مقاله</label>
-                <textarea name="content" required>{{ article.content }}</textarea>
+                <textarea name="content" required>{item["content"]}</textarea>
 
                 <button class="button" type="submit">ذخیره تغییرات</button>
-                <a class="button secondary" href="{{ url_for('admin_dashboard') }}">بازگشت</a>
+                <a class="button secondary" href="{url_for('dashboard')}">بازگشت</a>
             </form>
         </div>
-    </div>
-    """, article=article, error=error, categories=[
-        "زیست‌شناسی",
-        "پزشکی",
-        "علوم اعصاب",
-        "فیزیک",
-        "فناوری و هوش مصنوعی",
-        "سایر علوم"
-    ])
+    </main>
+    """
 
-    return page("ویرایش مقاله", content)
+    return page(content, "ویرایش مقاله | دنیای علم")
 
 
 # ---------------- DELETE ARTICLE ----------------
@@ -819,27 +889,38 @@ def delete_article(article_id):
     check_csrf()
 
     conn = get_db()
-    conn.execute(
-        "DELETE FROM articles WHERE id = ?",
-        (article_id,)
-    )
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute(
+            "DELETE FROM articles WHERE id = %s",
+            (article_id,)
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
-    return redirect(url_for("admin_dashboard"))
+    return redirect(url_for("dashboard"))
 
 
 # ---------------- LOGOUT ----------------
 
-@app.route("/admin/logout", methods=["POST"])
+@app.route("/admin/logout")
 @login_required
-def admin_logout():
-    check_csrf()
+def logout():
     session.clear()
-    return redirect(url_for("admin_login"))
+    return redirect(url_for("admin"))
 
 
-# ---------------- RUN ----------------
+# ---------------- ERROR PAGES ----------------
+
+@app.errorhandler(404)
+def not_found(error):
+    return page("""
+    <main class="container section">
+        <h1>صفحه پیدا نشد!</h1>
+        <a class="button" href="/">بازگشت به خانه</a>
+    </main>
+    """, "صفحه پیدا نشد"), 404
+
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(debug=False)
