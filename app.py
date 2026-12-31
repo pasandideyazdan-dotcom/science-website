@@ -898,7 +898,7 @@ def home():
 
     cards = ""
 
-       for article in articles:
+   for article in articles:
         article_cards += f"""
         <a class="article-card" href="{url_for('article', article_id=article['id'])}">
             <div class="article-card-content">
