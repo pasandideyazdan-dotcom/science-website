@@ -421,7 +421,30 @@ label {
 .danger {
     color: #ff7777;
 }
+/* 3D NEURON BACKGROUND */
 
+#neuron-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.75;
+}
+
+.hero,
+.section,
+.founder,
+main,
+footer {
+    position: relative;
+    z-index: 1;
+}
+
+nav {
+    z-index: 10;
+}
 @media(max-width:650px) {
     .nav-links {
         gap: 10px;
@@ -454,6 +477,7 @@ def page(content, title="دنیای علم"):
         <style>{{ style|safe }}</style>
     </head>
     <body>
+      <canvas id="neuron-bg"></canvas>
         <nav>
            <div class="nav-links">
     <a href="{{ url_for('home') }}">خانه</a>
@@ -469,6 +493,144 @@ def page(content, title="دنیای علم"):
                 دنیای علم | جایی برای کشف، یادگیری و دانستن
             </div>
         </footer>
+        
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+(() => {
+    const canvas = document.getElementById("neuron-bg");
+    if (!canvas || !window.THREE) return;
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(
+        65, window.innerWidth / window.innerHeight, 0.1, 1000
+    );
+    camera.position.z = 35;
+
+    const renderer = new THREE.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true
+    });
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const count = window.innerWidth < 700 ? 35 : 65;
+    const neurons = [];
+
+    for (let i = 0; i < count; i++) {
+        neurons.push({
+            x: (Math.random() - 0.5) * 42,
+            y: (Math.random() - 0.5) * 25,
+            z: (Math.random() - 0.5) * 18,
+            vx: (Math.random() - 0.5) * 0.012,
+            vy: (Math.random() - 0.5) * 0.012,
+            vz: (Math.random() - 0.5) * 0.008
+        });
+    }
+
+    const pointGeometry = new THREE.BufferGeometry();
+    const pointPositions = new Float32Array(count * 3);
+
+    pointGeometry.setAttribute(
+        "position",
+        new THREE.BufferAttribute(pointPositions, 3)
+    );
+
+    const points = new THREE.Points(
+        pointGeometry,
+        new THREE.PointsMaterial({
+            color: 0x20d6c2,
+            size: 0.28,
+            transparent: true,
+            opacity: 0.95
+        })
+    );
+
+    scene.add(points);
+
+    const lineGeometry = new THREE.BufferGeometry();
+    const linePositions = new Float32Array(count * count * 6);
+
+    lineGeometry.setAttribute(
+        "position",
+        new THREE.BufferAttribute(linePositions, 3)
+    );
+
+    const lines = new THREE.LineSegments(
+        lineGeometry,
+        new THREE.LineBasicMaterial({
+            color: 0x16bfae,
+            transparent: true,
+            opacity: 0.25
+        })
+    );
+
+    scene.add(lines);
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        let vertexCount = 0;
+
+        neurons.forEach((n, i) => {
+            n.x += n.vx;
+            n.y += n.vy;
+            n.z += n.vz;
+
+            if (Math.abs(n.x) > 22) n.vx *= -1;
+            if (Math.abs(n.y) > 13) n.vy *= -1;
+            if (Math.abs(n.z) > 10) n.vz *= -1;
+
+            pointPositions[i * 3] = n.x;
+            pointPositions[i * 3 + 1] = n.y;
+            pointPositions[i * 3 + 2] = n.z;
+
+            for (let j = i + 1; j < count; j++) {
+                const other = neurons[j];
+
+                const dx = n.x - other.x;
+                const dy = n.y - other.y;
+                const dz = n.z - other.z;
+
+                if (dx * dx + dy * dy + dz * dz < 49) {
+                    const k = vertexCount * 3;
+
+                    linePositions[k] = n.x;
+                    linePositions[k + 1] = n.y;
+                    linePositions[k + 2] = n.z;
+
+                    linePositions[k + 3] = other.x;
+                    linePositions[k + 4] = other.y;
+                    linePositions[k + 5] = other.z;
+
+                    vertexCount += 2;
+                }
+            }
+        });
+
+        pointGeometry.attributes.position.needsUpdate = true;
+        lineGeometry.attributes.position.needsUpdate = true;
+        lineGeometry.setDrawRange(0, vertexCount);
+
+        points.rotation.y += 0.00025;
+        lines.rotation.y = points.rotation.y;
+
+        renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+})();
+</script>
+
     </body>
     </html>
     """, content=content, title=title, style=STYLE)
