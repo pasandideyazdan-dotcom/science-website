@@ -1131,7 +1131,17 @@ function scrollFacts(direction) {
                 body: JSON.stringify({ question })
             });
 
-            const data = await response.json();
+            const responseText = await response.text();
+
+let data;
+
+try {
+    data = JSON.parse(responseText);
+} catch (error) {
+    throw new Error(
+        "پاسخ سرور JSON نیست. کد وضعیت: " + response.status
+    );
+}
 
             if (!response.ok) {
                 throw new Error(data.error || "دریافت پاسخ ناموفق بود.");
