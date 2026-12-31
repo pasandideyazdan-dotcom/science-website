@@ -896,20 +896,22 @@ def home():
     finally:
         conn.close()
 
+    # ساخت کارت‌های مقالات
     cards = ""
 
-   for article in articles:
-        article_cards += f"""
+    for article in articles:
+        cards += f"""
         <a class="article-card" href="{url_for('article', article_id=article['id'])}">
-            <div class="article-card-content">
-                <span class="article-category">{article['category']}</span>
+            <div class="card-body">
+                <span class="tag">{article['category']}</span>
                 <h3>{article['title']}</h3>
+                <span class="read-more">مطالعه مقاله ←</span>
             </div>
         </a>
         """
 
     if not articles:
-        article_cards = """
+        cards = """
         <div class="bio-empty">
             <span>🧬</span>
             <h3>هنوز مقاله‌ای منتشر نشده است</h3>
@@ -917,42 +919,55 @@ def home():
         </div>
         """
 
-    content = f"""
-    <header class="hero">
-        <div class="container">
-            <div class="eyebrow">SCIENCE • KNOWLEDGE • DISCOVERY</div>
-            <h1>به دنیای <span>علم</span> خوش آمدید</h1>
-            <p>
-                علم، پنجره‌ای به سوی ناشناخته‌هاست.
-                اینجا با دنیای زیست‌شناسی، پزشکی، فناوری و کشفیات علمی همراه شوید.
-            </p>
-            <a class="button" href="#articles">مطالعه مقالات</a>
-        </div>
-    </header>
+    # ساخت کارت‌های دسته‌بندی
+    category_cards = ""
 
-    <main class="container">
-        <section class="section">
-            <h2 class="section-title">قلمروهای دانش</h2>
-            <p class="section-subtitle">در شاخه‌های مختلف علم کاوش کنید.</p>
-
-         <div class="categories">
-    {''.join(
-        f"""
+    for cat in CATEGORIES:
+        category_cards += f"""
         <a class="category" href="{url_for('category_page', category=cat['name'])}">
             <span class="category-icon">{cat['icon']}</span>
             <strong>{cat['name']}</strong>
             <small>{cat['description']}</small>
         </a>
         """
-        for cat in CATEGORIES
-    )}
-</div>
+
+    # ساخت محتوای صفحه اصلی
+    content = f"""
+    <header class="hero">
+        <div class="container">
+            <div class="eyebrow">SCIENCE • KNOWLEDGE • DISCOVERY</div>
+
+            <h1>به دنیای <span>علم</span> خوش آمدید</h1>
+
+            <p>
+                علم، پنجره‌ای به سوی ناشناخته‌هاست.
+                اینجا با دنیای زیست‌شناسی، پزشکی، فناوری و کشفیات علمی همراه شوید.
+            </p>
+
+            <a class="button" href="#articles">مطالعه مقالات</a>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <section class="section">
+            <h2 class="section-title">قلمروهای دانش</h2>
+            <p class="section-subtitle">در شاخه‌های مختلف علم کاوش کنید.</p>
+
+            <div class="categories">
+                {category_cards}
+            </div>
         </section>
 
         <section class="section" id="articles">
             <h2 class="section-title">آخرین مقالات</h2>
-            <p class="section-subtitle">تازه‌ترین مطالب منتشرشده در دنیای علم</p>
-            <div class="articles">{cards}</div>
+            <p class="section-subtitle">
+                تازه‌ترین مطالب منتشرشده در دنیای علم
+            </p>
+
+            <div class="articles">
+                {cards}
+            </div>
         </section>
 
         <section class="founder" id="about">
@@ -962,14 +977,12 @@ def home():
                 با هدف گسترش دانش، کنجکاوی و علاقه به کشف جهان.
             </p>
         </section>
+
     </main>
     """
 
     return page(content)
-
-
 # ---------------- ARTICLE PAGE ----------------
-
 @app.route("/category/<path:category>")
 def category_page(category):
     selected = next(
@@ -1073,7 +1086,7 @@ def category_page(category):
         scene.add(new THREE.AmbientLight(0xffffff, 1.5));
 
         const light = new THREE.PointLight(0x35e6ff, 3);
-        light.position.set(4, 5, 6);
+        light.position.set(3, 4, 5);
         scene.add(light);
 
         function resize() {
@@ -1109,10 +1122,10 @@ def category_page(category):
                 <h3>{article['title']}</h3>
             </div>
         </a>
-        """
+    """
 
-   if not articles:
-      article_cards = """
+    if not articles:
+        article_cards = """
         <div class="bio-empty">
             <span>🧬</span>
             <h3>هنوز مقاله‌ای منتشر نشده است</h3>
