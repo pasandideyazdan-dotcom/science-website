@@ -1325,6 +1325,16 @@ def home():
 
     # ساخت محتوای صفحه اصلی
     content = f"""
+            <div style="
+        text-align: center;
+        padding: 15px;
+        background: rgba(8, 29, 49, .9);
+        border-bottom: 1px solid rgba(53, 230, 255, .3);
+        color: #35e6ff;
+        font-size: 14px;
+    ">
+        ✨ با سپاس و قدردانی ویژه از پروفسور پارسا قدرتی ✨
+    </div>
     <header class="hero">
         <div class="container">
             <div class="eyebrow">SCIENCE • KNOWLEDGE • DISCOVERY</div>
