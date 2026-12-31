@@ -9,6 +9,7 @@ HTML = r"""
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>دنیای علم | Science World</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -146,12 +147,21 @@ HTML = r"""
             font-size: clamp(38px, 6vw, 68px);
             line-height: 1.55;
             font-weight: 800;
-            margin-bottom: 18px;
+            margin-bottom: 10px;
         }
 
         h1 span {
             color: var(--cyan);
             text-shadow: 0 0 35px rgba(69,228,208,.25);
+        }
+
+        .founder {
+            color: var(--cyan);
+            font-size: 19px;
+            font-weight: 600;
+            margin: 8px 0 20px;
+            letter-spacing: .3px;
+            text-shadow: 0 0 18px rgba(69,228,208,.25);
         }
 
         .hero p {
@@ -370,12 +380,17 @@ HTML = r"""
 <main>
     <section class="hero container">
         <div class="hero-content">
+
             <span class="tag">دانش، فراتر از مرزها</span>
 
             <h1>
                 به دنیای <span>علم</span><br>
                 خوش آمدید
             </h1>
+
+            <div class="founder">
+                دکتر یزدان پسندیده
+            </div>
 
             <p>
                 سفری به اعماق زیست‌شناسی، پزشکی، علوم اعصاب
@@ -386,10 +401,12 @@ HTML = r"""
                 <a href="#fields" class="btn btn-primary">شروع کاوش ←</a>
                 <a href="#about" class="btn btn-secondary">درباره پروژه</a>
             </div>
+
         </div>
     </section>
 
     <section class="section container" id="fields">
+
         <div class="section-heading">
             <small>EXPLORE KNOWLEDGE</small>
             <h2>قلمروهای دانش</h2>
@@ -440,6 +457,7 @@ HTML = r"""
             </p>
         </div>
     </section>
+
 </main>
 
 <footer>
