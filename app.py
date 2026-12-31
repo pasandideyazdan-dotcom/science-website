@@ -634,7 +634,50 @@ def page(content, title="دنیای علم"):
     </body>
     </html>
     """, content=content, title=title, style=STYLE)
+# ---------------- KNOWLEDGE DOMAINS ----------------
 
+CATEGORIES = [
+    {
+        "name": "زیست‌شناسی",
+        "icon": "🧬",
+        "description": "رازهای حیات، سلول‌ها و موجودات زنده"
+    },
+    {
+        "name": "پزشکی",
+        "icon": "🫀",
+        "description": "بدن انسان، بیماری‌ها و درمان"
+    },
+    {
+        "name": "علوم اعصاب",
+        "icon": "🧠",
+        "description": "مغز، نورون‌ها و سیستم عصبی"
+    },
+    {
+        "name": "بیوتکنولوژی",
+        "icon": "🔬",
+        "description": "مهندسی ژنتیک و فناوری زیستی"
+    },
+    {
+        "name": "فناوری",
+        "icon": "⚙️",
+        "description": "نوآوری‌ها و فناوری‌های آینده"
+    },
+    {
+        "name": "ژنتیک",
+        "icon": "🧪",
+        "description": "DNA، وراثت و ژنوم"
+    },
+    {
+        "name": "شیمی",
+        "icon": "⚗️",
+        "description": "مولکول‌ها و واکنش‌های شیمیایی"
+    },
+    {
+        "name": "فیزیک",
+        "icon": "🌌",
+        "description": "قوانین طبیعت و جهان"
+    }
+]
 
 # ---------------- HOME ----------------
 
@@ -697,24 +740,18 @@ def home():
             <h2 class="section-title">قلمروهای دانش</h2>
             <p class="section-subtitle">در شاخه‌های مختلف علم کاوش کنید.</p>
 
-            <div class="categories">
-                <div class="category">
-                    <strong>زیست‌شناسی</strong>
-                    <small>رازهای حیات و موجودات زنده</small>
-                </div>
-                <div class="category">
-                    <strong>پزشکی</strong>
-                    <small>دانش بدن انسان و سلامت</small>
-                </div>
-                <div class="category">
-                    <strong>علوم اعصاب</strong>
-                    <small>مغز، نورون‌ها و ذهن</small>
-                </div>
-                <div class="category">
-                    <strong>فناوری</strong>
-                    <small>نوآوری‌ها و آینده بشر</small>
-                </div>
-            </div>
+         <div class="categories">
+    {''.join(
+        f"""
+        <a class="category" href="{url_for('category_page', category=cat['name'])}">
+            <span class="category-icon">{cat['icon']}</span>
+            <strong>{cat['name']}</strong>
+            <small>{cat['description']}</small>
+        </a>
+        """
+        for cat in CATEGORIES
+    )}
+</div>
         </section>
 
         <section class="section" id="articles">
@@ -737,7 +774,63 @@ def home():
 
 
 # ---------------- ARTICLE PAGE ----------------
+@app.route("/category/<path:category>")
+def category_page(category):
+    selected = next(
+        (cat for cat in CATEGORIES if cat["name"] == category),
+        None
+    )
 
+    if selected is None:
+        abort(404)
+
+    conn = get_db()
+    try:
+        articles = conn.execute(
+            "SELECT * FROM articles WHERE category = %s ORDER BY id DESC",
+            (category,)
+        ).fetchall()
+    finally:
+        conn.close()
+
+    article_cards = ""
+
+    for article in articles:
+        article_cards += f"""
+        <a class="article-card" href="{url_for('article', article_id=article['id'])}">
+            <div class="article-card-content">
+                <span class="article-category">{article['category']}</span>
+                <h3>{article['title']}</h3>
+            </div>
+        </a>
+        """
+
+    if not articles:
+        article_cards = """
+        <div class="section">
+            <h3>هنوز مقاله‌ای در این قلمرو منتشر نشده است.</h3>
+            <p>به‌زودی مطالب تازه‌ای اضافه می‌شود.</p>
+        </div>
+        """
+
+    content = f"""
+    <main class="container section">
+        <a href="{url_for('home')}" class="back-link">← بازگشت به خانه</a>
+
+        <div class="hero">
+            <h1>{selected['icon']} {selected['name']}</h1>
+            <p>{selected['description']}</p>
+        </div>
+
+        <h2>مقالات {selected['name']}</h2>
+
+        <div class="articles">
+            {article_cards}
+        </div>
+    </main>
+    """
+
+    return page(content, selected["name"] + " | دنیای علم")
 @app.route("/article/<int:article_id>")
 def article(article_id):
     conn = get_db()
@@ -934,15 +1027,14 @@ def new_article():
 
                 <label>دسته‌بندی</label>
                 <select name="category" required>
-                    <option value="">انتخاب کنید</option>
-                    <option>زیست‌شناسی</option>
-                    <option>پزشکی</option>
-                    <option>علوم اعصاب</option>
-                    <option>فناوری</option>
-                    <option>ژنتیک</option>
-                    <option>شیمی</option>
-                    <option>فیزیک</option>
-                    <option>سایر</option>
+                    <option value="زیست‌شناسی">🧬 زیست‌شناسی</option>
+                    <option value="پزشکی">🫀 پزشکی</option>
+                    <option value="علوم اعصاب">🧠 علوم اعصاب</option>
+                    <option value="بیوتکنولوژی">🔬 بیوتکنولوژی</option>
+                    <option value="فناوری">⚙️ فناوری</option>
+                    <option value="ژنتیک">🧪 ژنتیک</option>
+                    <option value="شیمی">⚗️ شیمی</option>
+                    <option value="فیزیک">🌌 فیزیک</option>
                 </select>
 
                 <label>آدرس تصویر مقاله (اختیاری)</label>
