@@ -1121,8 +1121,8 @@ def category_page(category):
         </a>
         """
 
-       if not articles:
-           article_cards = """
+   if not articles:
+      article_cards = """
         <div class="bio-empty">
             <span>🧬</span>
             <h3>هنوز مقاله‌ای منتشر نشده است</h3>
