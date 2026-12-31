@@ -455,13 +455,12 @@ def page(content, title="دنیای علم"):
     </head>
     <body>
         <nav>
-            <div class="container nav-inner">
-                <a class="logo" href="{{ url_for('home') }}">دنیای علم</a>
-                <div class="nav-links">
-                    <a href="{{ url_for('home') }}">خانه</a>
-                    <a href="{{ url_for('home') }}#articles">مقالات</a>
-                    <a href="{{ url_for('home') }}#about">درباره ما</a>
-                </div>
+           <div class="nav-links">
+    <a href="{{ url_for('home') }}">خانه</a>
+    <a href="{{ url_for('home') }}#articles">مقالات</a>
+    <a href="{{ url_for('home') }}#about">درباره ما</a>
+    <a href="{{ url_for('admin') }}">🔐 ورود مدیر</a>
+</div>
             </div>
         </nav>
         {{ content|safe }}
