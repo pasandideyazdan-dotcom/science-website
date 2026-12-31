@@ -828,7 +828,66 @@ input:focus, textarea:focus, select:focus {
     color: #35e6ff;
     text-align: center;
 }
+/* AI THINKING ANIMATION */
 
+.ai-thinking {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    padding: 18px;
+    color: #35e6ff;
+    font-weight: 700;
+}
+
+.ai-thinking-icon {
+    font-size: 30px;
+    display: inline-block;
+    animation: brain-pulse 1.5s ease-in-out infinite;
+    filter: drop-shadow(0 0 10px #35e6ff);
+}
+
+.ai-thinking-dots {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+}
+
+.ai-thinking-dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #35e6ff;
+    animation: ai-dot 1s infinite ease-in-out;
+}
+
+.ai-thinking-dots span:nth-child(2) {
+    animation-delay: .2s;
+}
+
+.ai-thinking-dots span:nth-child(3) {
+    animation-delay: .4s;
+}
+
+@keyframes brain-pulse {
+    0%, 100% {
+        transform: translateY(0) scale(1);
+    }
+    50% {
+        transform: translateY(-6px) scale(1.12);
+    }
+}
+
+@keyframes ai-dot {
+    0%, 80%, 100% {
+        opacity: .3;
+        transform: scale(.7);
+    }
+    40% {
+        opacity: 1;
+        transform: scale(1.5);
+    }
+}
 #ai-answer {
     margin-top: 22px;
     padding: 22px;
@@ -1119,7 +1178,17 @@ function scrollFacts(direction) {
         if (!question) return;
 
         submitButton.disabled = true;
-        status.textContent = "🧠 در حال فکر کردن...";
+        status.innerHTML = `
+    <div class="ai-thinking">
+        <span class="ai-thinking-icon">🧠</span>
+        <span>در حال تحلیل سؤال شما</span>
+        <span class="ai-thinking-dots">
+            <span></span>
+            <span></span>
+            <span></span>
+        </span>
+    </div>
+`;
         answerBox.hidden = true;
 
         try {
