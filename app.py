@@ -898,33 +898,23 @@ def home():
 
     cards = ""
 
-    for article in articles:
-        image = ""
-        if article["image_url"]:
-            image = f'<img src="{article["image_url"]}" alt="تصویر مقاله">'
-
-        excerpt = article["content"][:150]
-
-        cards += f"""
-        <article class="article-card">
-            {image}
-            <div class="card-body">
-                <span class="tag">{article["category"]}</span>
-                <h3>{article["title"]}</h3>
-                <p>{excerpt}</p>
-                <a class="read-more"
-                   href="{url_for('article', article_id=article['id'])}">
-                   مطالعه مقاله ←
-                </a>
+       for article in articles:
+        article_cards += f"""
+        <a class="article-card" href="{url_for('article', article_id=article['id'])}">
+            <div class="article-card-content">
+                <span class="article-category">{article['category']}</span>
+                <h3>{article['title']}</h3>
             </div>
-        </article>
+        </a>
         """
 
-    if not cards:
-        cards = """
-        <p class="section-subtitle">
-            هنوز مقاله‌ای منتشر نشده است. به‌زودی مطالب علمی جدید اضافه می‌شوند.
-        </p>
+    if not articles:
+        article_cards = """
+        <div class="bio-empty">
+            <span>🧬</span>
+            <h3>هنوز مقاله‌ای منتشر نشده است</h3>
+            <p>به‌زودی پژوهش‌ها و مطالب تازه‌ای در این بخش قرار می‌گیرند.</p>
+        </div>
         """
 
     content = f"""
