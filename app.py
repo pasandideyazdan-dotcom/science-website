@@ -1418,7 +1418,10 @@ def ask_ai():
                 "content": question
             }
         ],
-        "max_tokens": 700
+               "max_tokens": 700,
+        "chat_template_kwargs": {
+            "enable_thinking": False
+        }
     }
 
     api_request = urllib.request.Request(
